@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Cryptography Tool</title>
+<style>
+body {
+font-family: Arial;
+text-align: center;
+background: #f2f2f2;
+}
+.container {
+background: white;
+padding: 20px;
+width: 500px;
+margin: auto;
+margin-top: 40px;
+border-radius: 10px;
+box-shadow: 0 0 10px gray;
+}
+input, textarea, select {
+width: 90%;
+padding: 8px;
+margin: 5px;
+}
+button {
+padding: 10px;
+margin: 5px;
+cursor: pointer;
+}
+.hidden { display: none; }
+.error { color: red; font-weight: bold; }
+table {
+margin: auto;
+border-collapse: collapse;
+}
+td {
+width: 25px;
+height: 25px;
+text-align: center;
+border: 1px solid black;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h2>Cryptography Tool</h2>
+
+<select onchange="showSection()" id="algo">
+<option value="">Select Algorithm</option>
+<option value="caesar">Caesar Cipher</option>
+<option value="rail">Rail Fence Cipher</option>
+<option value="rsa">RSA Algorithm</option>
+</select>
+
+<!-- Caesar -->
+<div id="caesar" class="hidden">
+<input id="cText" placeholder="Enter text">
+<input id="shift" type="number" placeholder="Enter shift">
+<button onclick="caesarEncrypt()">Encrypt</button>
+<button onclick="caesarDecrypt()">Decrypt</button>
+<p><b>Result:</b> <span id="cResult"></span></p>
+</div>
+
+<!-- Rail Fence -->
+<div id="rail" class="hidden">
+<input id="rText" placeholder="Enter text">
+<input id="rails" type="number" placeholder="Enter rails">
+<button onclick="railEncrypt()">Encrypt</button>
+<button onclick="railDecrypt()">Decrypt</button>
+<p><b>Result:</b> <span id="rResult"></span></p>
+<h3>Rail Fence Diagram:</h3>
+<div id="railTable"></div>
+</div>
+
+<!-- RSA -->
+<div id="rsa" class="hidden">
+<input id="p" type="number" placeholder="Enter prime p">
+<input id="q" type="number" placeholder="Enter prime q">
+<input id="e" type="number" placeholder="Enter e">
+<button onclick="generateRSA()">Generate Keys</button>
+<button onclick="clearRSA()">Clear</button>
+
+<p class="error" id="rsaError"></p>
+
+<p><b>Public Key:</b> <span id="pubKey"></span></p>
+<p><b>Private Key:</b> <span id="privKey"></span></p>
+
+<textarea id="rsaText" placeholder="Enter message"></textarea>
+<button onclick="rsaEncrypt()">Encrypt</button>
+<button onclick="rsaDecrypt()">Decrypt</button>
+
+<p><b>Encrypted:</b> <span id="rsaEnc"></span></p>
+<p><b>Decrypted:</b> <span id="rsaDec"></span></p>
+</div>
+</div>
+
+<script>
+function showSection() {
+document.getElementById("caesar").classList.add("hidden");
+document.getElementById("rail").classList.add("hidden");
+document.getElementById("rsa").classList.add("hidden");
+
+let val = document.getElementById("algo").value;
+if (val) document.getElementById(val).classList.remove("hidden");
+}
+
+/* -------- Caesar -------- */
+function caesarEncrypt() {
+let text = document.getElementById("cText").value;
+let shift = parseInt(document.getElementById("shift").value) || 0;
+let res = "";
+
+for (let ch of text) {
+if (/[a-z]/i.test(ch)) {
+let code = ch.charCodeAt(0);
+let base = code >= 65 && code <= 90 ? 65 : 97;
+res += String.fromCharCode((code - base + shift) % 26 + base);
+} else res += ch;
+}
+
+document.getElementById("cResult").innerText = res;
+}
+
+function caesarDecrypt() {
+let text = document.getElementById("cResult").innerText; // FIX
+let shift = parseInt(document.getElementById("shift").value) || 0;
+let res = "";
+
+for (let ch of text) {
+if (/[a-z]/i.test(ch)) {
+let code = ch.charCodeAt(0);
+let base = code >= 65 && code <= 90 ? 65 : 97;
+res += String.fromCharCode((code - base - shift + 26) % 26 + base);
+} else res += ch;
+}
+
+document.getElementById("cResult").innerText = res;
+}
+
+/* -------- Rail Fence -------- */
+function railEncrypt() {
+let text = document.getElementById("rText").value;
+let rails = parseInt(document.getElementById("rails").value);
+if (!rails || rails < 2) return;
+
+let fence = Array.from({length: rails}, () => Array(text.length).fill(" "));
+let row = 0, dir = 1;
+
+for (let i = 0; i < text.length; i++) {
+fence[row][i] = text[i];
+row += dir;
+if (row === 0 || row === rails - 1) dir *= -1;
+}
+
+let result = "";
+for (let r of fence)
+for (let ch of r)
+if (ch !== " ") result += ch;
+
+document.getElementById("rResult").innerText = result;
+
+let table = "<table>";
+for (let r of fence) {
+table += "<tr>";
+for (let ch of r) table += `<td>${ch}</td>`;
+table += "</tr>";
+}
+table += "</table>";
+document.getElementById("railTable").innerHTML = table;
+}
+
+function railDecrypt() {
+let text = document.getElementById("rResult").innerText; // FIX
+let rails = parseInt(document.getElementById("rails").value);
+if (!rails || rails < 2) return;
+
+let pattern = [];
+let row = 0, dir = 1;
+
+for (let i = 0; i < text.length; i++) {
+pattern.push(row);
+row += dir;
+if (row === 0 || row === rails - 1) dir *= -1;
+}
+
+let result = new Array(text.length);
+let index = 0;
+
+for (let r = 0; r < rails; r++) {
+for (let i = 0; i < pattern.length; i++) {
+if (pattern[i] === r) {
+result[i] = text[index++];
+}
+}
+}
+
+document.getElementById("rResult").innerText = result.join("");
+document.getElementById("railTable").innerHTML = "";
+}
+
+/* -------- RSA -------- */
+let n = 0, d = 0, e = 0;
+
+function isPrime(num) {
+if (num < 2) return false;
+for (let i = 2; i <= Math.sqrt(num); i++)
+if (num % i === 0) return false;
+return true;
+}
+
+function gcd(a, b) {
+while (b) [a, b] = [b, a % b];
+return a;
+}
+
+function modInverse(e, phi) {
+for (let i = 1; i < phi; i++)
+if ((e * i) % phi === 1) return i;
+}
+
+function modPow(base, exp, mod) {
+let res = 1;
+base %= mod;
+while (exp > 0) {
+if (exp % 2) res = (res * base) % mod;
+base = (base * base) % mod;
+exp = Math.floor(exp / 2);
+}
+return res;
+}
+
+function generateRSA() {
+let p = parseInt(document.getElementById("p").value);
+let q = parseInt(document.getElementById("q").value);
+e = parseInt(document.getElementById("e").value);
+
+if (!isPrime(p) || !isPrime(q)) {
+document.getElementById("rsaError").innerText = "Enter prime numbers only";
+return;
+}
+
+let phi = (p - 1) * (q - 1);
+
+if (gcd(e, phi) !== 1) {
+document.getElementById("rsaError").innerText = "e must be coprime with φ(n)";
+return;
+}
+
+n = p * q;
+d = modInverse(e, phi);
+
+document.getElementById("rsaError").innerText = "";
+document.getElementById("pubKey").innerText = `(${e}, ${n})`;
+document.getElementById("privKey").innerText = `(${d}, ${n})`;
+}
+
+function rsaEncrypt() {
+if (!n || !e) {
+document.getElementById("rsaError").innerText = "Generate keys first!";
+return;
+}
+
+let text = document.getElementById("rsaText").value;
+let result = [];
+
+for (let ch of text)
+result.push(modPow(ch.charCodeAt(0), e, n));
+
+document.getElementById("rsaEnc").innerText = result.join(" ");
+}
+
+function rsaDecrypt() {
+if (!n || !d) {
+document.getElementById("rsaError").innerText = "Generate keys first!";
+return;
+}
+
+let arr = document.getElementById("rsaEnc").innerText.split(" ");
+let res = "";
+
+for (let num of arr)
+if (num) res += String.fromCharCode(modPow(parseInt(num), d, n));
+
+document.getElementById("rsaDec").innerText = res;
+}
+
+function clearRSA() {
+document.getElementById("p").value = "";
+document.getElementById("q").value = "";
+document.getElementById("e").value = "";
+document.getElementById("rsaText").value = "";
+
+document.getElementById("pubKey").innerText = "";
+document.getElementById("privKey").innerText = "";
+document.getElementById("rsaEnc").innerText = "";
+document.getElementById("rsaDec").innerText = "";
+document.getElementById("rsaError").innerText = "";
+
+n = d = e = 0;
+}
+</script>
+
+</body>
+</html>
